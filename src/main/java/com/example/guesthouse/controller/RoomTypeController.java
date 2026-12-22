@@ -10,9 +10,11 @@ import java.util.List;
 @RequestMapping("/api")
 public class RoomTypeController {
     private final GuesthouseService service;
-    public RoomTypeController(GuesthouseService service) { this.service = service; }
+    public RoomTypeController(GuesthouseService service) {
+        this.service = service; }
     @PostMapping("/room-types")
-    public ResponseEntity<RoomTypeResponse> createRoomType(@Valid @RequestBody CreateRoomTypeRequest request) { return ResponseEntity.status(HttpStatus.CREATED).body(service.createRoomType(request)); }
+    public ResponseEntity<RoomTypeResponse> createRoomType(@Valid @RequestBody CreateRoomTypeRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(service.createRoomType(request)); }
     @GetMapping("/room-types")
     public List<RoomTypeResponse> getRoomTypes() { return service.getRoomTypes(); }
     @PostMapping("/nightly-inventory")

@@ -43,14 +43,34 @@ public class GuesthouseService {
     }
     @Transactional
     public BookingResponse createBooking(CreateBookingRequest request) {
-        NightlyInventory inventory = inventories.findForUpdate(request.roomTypeId(), request.night())
-                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "No room inventory found for room type " + request.roomTypeId() + " on " + request.night()));
-        if (request.numberOfRooms() > inventory.getRemainingRooms()) {
-            throw new ApiException(HttpStatus.CONFLICT, "Only " + inventory.getRemainingRooms() + " room(s) remain for this room type and night");
+        // Read the inventory identity first. The actual reservation is performed
+        // by one conditional UPDATE, so concurrent app instances cannot both
+        // reserve the same remaining rooms.
+        NightlyInventory inventory = inventories.findByRoomTypeIdAndNight(request.roomTypeId(), request.night())
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND,
+                        "No room inventory found for room type " + request.roomTypeId() + " on " + request.night()));
+
+        int updatedRows = inventories.reserveRoomsAtomically(inventory.getId(), request.numberOfRooms());
+        if (updatedRows == 0) {
+            // The conditional update did not reserve anything. Reload to report
+            // the latest remaining count rather than the stale pre-update value.
+            NightlyInventory current = inventories.findById(inventory.getId())
+                    .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Room inventory no longer exists"));
+            throw new ApiException(HttpStatus.CONFLICT,
+                    "Only " + current.getRemainingRooms() + " room(s) remain for this room type and night");
         }
-        inventory.book(request.numberOfRooms());
-        Booking booking = bookings.save(new Booking(inventory, request.devoteeName().trim(), request.phoneNumber(), request.numberOfRooms()));
-        return new BookingResponse(booking.getId(), inventory.getRoomType().getId(), inventory.getRoomType().getName(), inventory.getNight(), booking.getDevoteeName(), booking.getPhoneNumber(), booking.getNumberOfRooms(), inventory.getRemainingRooms(), booking.getBookedAt());
+
+        // The modifying query clears the persistence context; reload the row so
+        // the response and booking reference use the committed reservation state.
+        NightlyInventory reservedInventory = inventories.findById(inventory.getId())
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Room inventory no longer exists"));
+
+        Booking booking = bookings.save(new Booking(reservedInventory, request.devoteeName().trim(),
+                request.phoneNumber(), request.numberOfRooms()));
+        return new BookingResponse(booking.getId(), reservedInventory.getRoomType().getId(),
+                reservedInventory.getRoomType().getName(), reservedInventory.getNight(),
+                booking.getDevoteeName(), booking.getPhoneNumber(), booking.getNumberOfRooms(),
+                reservedInventory.getRemainingRooms(), booking.getBookedAt());
     }
     @Transactional(readOnly = true)
     public BookingResponse getBooking(Long id) {
