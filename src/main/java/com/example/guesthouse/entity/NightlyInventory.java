@@ -5,6 +5,7 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 
 @Entity
+@org.hibernate.annotations.Check(constraints = "booked_rooms >= 0 AND booked_rooms <= total_rooms")
 @Table(name = "nightly_inventory", uniqueConstraints = @UniqueConstraint(name = "uk_inventory_room_type_night", columnNames = {"room_type_id", "night_date"}))
 public class NightlyInventory {
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY) private Long id;
@@ -25,5 +26,4 @@ public class NightlyInventory {
     public int getTotalRooms() { return totalRooms; }
     public int getBookedRooms() { return bookedRooms; }
     public int getRemainingRooms() { return totalRooms - bookedRooms; }
-    public void book(int count) { this.bookedRooms += count; }
 }

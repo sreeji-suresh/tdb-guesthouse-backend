@@ -9,9 +9,14 @@ import org.springframework.web.bind.annotation.*;
 @RequestMapping("/api/bookings")
 public class BookingController {
     private final GuesthouseService service;
-    public BookingController(GuesthouseService service) { this.service = service; }
+    public BookingController(GuesthouseService service) {
+        this.service = service;
+    }
     @PostMapping
-    public ResponseEntity<BookingResponse> create(@Valid @RequestBody CreateBookingRequest request) { return ResponseEntity.status(HttpStatus.CREATED).body(service.createBooking(request)); }
+    public ResponseEntity<BookingResponse> create(@Valid @RequestBody CreateBookingRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(service.createBooking(request));
+    }
     @GetMapping("/{bookingId}")
-    public BookingResponse get(@PathVariable Long bookingId) { return service.getBooking(bookingId); }
+    public BookingResponse get(@PathVariable Long bookingId) {
+        return service.getBooking(bookingId); }
 }
